@@ -17,28 +17,48 @@ return {
       "json",
       "lua",
       "markdown",
+      "prisma",
       "python",
       "rust",
       "vim",
       "yaml",
     })
 
-    -- Enable treesitter highlighting for all filetypes
-    -- (vim.treesitter.start() is a no-op for filetypes without a parser)
+    -- Returns the treesitter language for the current buffer's filetype, or nil
+    -- when no parser is installed. Neovim ships no fallback for some filetypes
+    -- (e.g. prisma), so calling vim.treesitter.start() blindly errors.
+    local function buffer_lang()
+      local ft = vim.bo.filetype
+      if ft == "" then
+        return nil
+      end
+      local lang = vim.treesitter.language.get_lang(ft) or ft
+      if vim.treesitter.language.add(lang) then
+        return lang
+      end
+      return nil
+    end
+
+    -- Enable treesitter highlighting, but only when a parser exists.
+    -- Otherwise leave vim's regex syntax (or no highlighting) in place.
     vim.api.nvim_create_autocmd("FileType", {
       pattern = "*",
       callback = function()
-        pcall(vim.treesitter.start)
+        local lang = buffer_lang()
+        if lang then
+          pcall(vim.treesitter.start, 0, lang)
+        end
       end,
     })
 
-    -- Enable treesitter-based indentation
+    -- Enable treesitter-based indentation, again only with a parser.
+    -- Setting indentexpr without one makes '=' / 'o' silently stop indenting.
     vim.api.nvim_create_autocmd("FileType", {
       pattern = "*",
       callback = function()
-        pcall(function()
+        if buffer_lang() then
           vim.bo.indentexpr = "v:lua.require'nvim-treesitter'.indentexpr()"
-        end)
+        end
       end,
     })
 
