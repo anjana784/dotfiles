@@ -34,9 +34,11 @@ disabled = false
 style = "bold white"
 
 [os.symbols]
-Macos = " "      # This is the Nerd Font specific Apple logo
-Windows = " "
-Linux = " "
+# Nerd Font glyphs (require a patched font, e.g. JetBrainsMono Nerd Font)
+Macos   = " "   #  Apple logo
+Arch    = " "   #  Arch Linux logo
+Linux   = " "   #  Tux, for other Linux distros
+Windows = " "   #  Windows logo
 
 # [Directory] - The path
 [directory]

@@ -19,6 +19,8 @@
 # --- .config directory ---
 !.config/
 !.config/starship.toml
+!.config/zsh/
+!.config/zsh/greeting.zsh
 !.config/ghostty/
 !.config/ghostty/config
 !.config/karabiner/

@@ -114,3 +114,8 @@ if [ "$DOTFILES_OS" = "macos" ]; then
 else
   export PATH="$HOME/.local/bin:$PATH"
 fi
+
+# --- STARTUP GREETING ---
+# OS-aware banner + logo (macOS / Arch Linux). Prints on every new interactive
+# shell, including each new tmux pane. Disable with: export GREETING=off
+[ -f "$HOME/.config/zsh/greeting.zsh" ] && source "$HOME/.config/zsh/greeting.zsh"
