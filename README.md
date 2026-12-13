@@ -1,6 +1,6 @@
 # Dotfiles — anjana784
 
-My macOS development environment, managed as a [bare git repository](https://www.atlassian.com/git/tutorials/dotfiles).
+My development environment — macOS (MacBook) and Arch Linux (SSH server) — managed as a [bare git repository](https://www.atlassian.com/git/tutorials/dotfiles). One repo, OS-conditional blocks: the same files behave identically on both machines.
 
 ## 🛠 Stack
 
@@ -132,6 +132,52 @@ Start tmux and press `prefix + I` (capital i) to install plugins via TPM:
 tmux
 # Then: Ctrl+b Shift+I
 ```
+
+## 🐧 Bootstrapping Arch Linux (SSH server)
+
+The same repo works on Linux — Homebrew and other macOS-only paths are guarded by `uname` checks in `.zshrc`/`.zprofile` and are simply skipped. Ghostty and Karabiner configs are macOS-only and unused on a headless server.
+
+### 1. Packages
+
+```bash
+sudo pacman -S --needed zsh zsh-autosuggestions tmux neovim git starship lazygit \
+  gcc make ripgrep fd fzf bat tree-sitter-cli unzip wget \
+  python python-pip rust go ghostty-terminfo python-black python-isort ruff
+```
+
+- `ghostty-terminfo` provides `xterm-ghostty`, required when SSHing from Ghostty.
+- `python-black`/`python-isort`/`ruff` are system binaries because Arch's PEP 668 protection blocks mason's pip installs.
+
+### 2. zsh-autocomplete (not in Arch repos)
+
+```bash
+git clone --depth 1 https://github.com/marlonrichert/zsh-autocomplete.git ~/.zsh/zsh-autocomplete
+```
+
+### 3. Tmux plugins
+
+`.tmux.conf` loads these from fixed paths (TPM is only used for installs):
+
+```bash
+git clone https://github.com/catppuccin/tmux.git ~/.tmux/plugins/tmux
+git clone https://github.com/christoomey/vim-tmux-navigator.git ~/.tmux/plugins/vim-tmux-navigator
+```
+
+### 4. Node via nvm
+
+```bash
+source ~/.nvm/nvm.sh
+nvm install --lts
+nvm alias default 'lts/*'
+```
+
+### 5. Clone dotfiles & secrets
+
+Same bare-repo steps as macOS, then create `~/.secrets` (see below).
+
+### Clipboard over SSH (OSC 52)
+
+tmux (`set -s set-clipboard on`) and Neovim (OSC 52 clipboard provider on Linux) forward clipboard writes to the client terminal, so yanks in Neovim/tmux land on the Mac's clipboard via Ghostty. To paste into Neovim, use the terminal's paste shortcut.
 
 ## 🔐 Secrets management
 

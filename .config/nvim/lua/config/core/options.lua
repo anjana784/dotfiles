@@ -68,8 +68,23 @@ vim.opt.wildmenu = true
 vim.opt.title = true
 vim.opt.titlestring = [[nvim: %{expand('%:t')}%(\ [%{getcwd()}]%)]]
 
--- (Optional) System clipboard
-vim.opt.clipboard = "unnamedplus"
+-- System clipboard
+if vim.fn.has("mac") == 1 then
+  -- Native macOS clipboard (pbcopy/pbpaste)
+  vim.opt.clipboard = "unnamedplus"
+else
+  -- Headless Linux over SSH: bridge yanks to the local clipboard via OSC 52
+  -- (works through tmux thanks to `set-clipboard on` + Ghostty on the client)
+  local osc52 = require("vim.ui.clipboard.osc52")
+  vim.g.clipboard = {
+    name = "OSC52",
+    copy = {
+      ["+"] = osc52.copy("+"),
+      ["*"] = osc52.copy("*"),
+    },
+  }
+  vim.opt.clipboard = "unnamedplus"
+end
 
 -- Sets how neovim will display certain whitespace characters in the editor.
 vim.opt.list = true
