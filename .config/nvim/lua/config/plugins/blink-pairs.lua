@@ -2,7 +2,10 @@ return {
   "saghen/blink.pairs",
   version = "*",
   dependencies = "saghen/blink.lib",
-  build = "lua require('blink.pairs').download():pwait(60000)",
+  -- Function form (not a shell string) so it works regardless of the user's shell
+  build = function()
+    require("blink.pairs").download():pwait(60000)
+  end,
   ---@module "blink.pairs"
   ---@type blink.pairs.Config
   opts = {
