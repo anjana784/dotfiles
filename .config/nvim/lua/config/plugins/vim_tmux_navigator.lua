@@ -1,5 +1,8 @@
 return {
   "christoomey/vim-tmux-navigator",
+  -- Load eagerly so the TmuxNavigate* commands exist before the nvim-tree
+  -- buffer-local mappings below (and before any key is pressed).
+  lazy = false,
   cmd = {
     "TmuxNavigateLeft",
     "TmuxNavigateDown",

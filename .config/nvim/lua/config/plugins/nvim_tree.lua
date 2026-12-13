@@ -32,6 +32,17 @@ return {
 			vim.keymap.set("n", "yr", api.fs.copy.relative_path, opts("Copy Relative Path"))
 			vim.keymap.set("n", "cc", api.fs.clear_clipboard, opts("Clear Clipboard"))
 			vim.keymap.set("n", "cp", api.fs.print_clipboard, opts("Print Clipboard"))
+
+			-- Window navigation. nvim-tree maps <C-k> to its Info popup
+			-- buffer-locally, which shadows vim-tmux-navigator; bind all four
+			-- explicitly so tree <-> editor navigation behaves like any
+			-- other window.
+			vim.keymap.set("n", "<C-h>", "<cmd>TmuxNavigateLeft<CR>", opts("Navigate Left"))
+			vim.keymap.set("n", "<C-j>", "<cmd>TmuxNavigateDown<CR>", opts("Navigate Down"))
+			vim.keymap.set("n", "<C-k>", "<cmd>TmuxNavigateUp<CR>", opts("Navigate Up"))
+			vim.keymap.set("n", "<C-l>", "<cmd>TmuxNavigateRight<CR>", opts("Navigate Right"))
+			-- Keep the Info popup (previously on <C-k>) on `i`.
+			vim.keymap.set("n", "i", api.node.show_info_popup, opts("Info"))
 		end
 
 		nvimtree.setup({
