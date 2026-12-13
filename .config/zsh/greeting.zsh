@@ -10,6 +10,7 @@
 #    GREETING_FORCE=1    print even without a tty (for testing)
 #    GREETING_COLS=N     pretend the terminal is N columns wide (for testing)
 #    GREETING_OS=arch    preview a specific banner (mac / arch)
+#    GREETING_SPECS=off  hide the hardware section (CPU/GPU/RAM/disk/display)
 # ─────────────────────────────────────────────────────────────────────────────
 
 if [[ "${GREETING:-on}" == "off" ]]; then
@@ -106,6 +107,82 @@ __os_greeting() {
 
   local now=$(date '+%a %d %b %Y · %H:%M')
 
+  # --- Hardware & platform details (all best-effort, no hard dependencies) --
+  local cpu="" gpu="" mem="" disk="" disp="" model=""
+
+  if [[ "${GREETING_SPECS:-on}" != "off" ]]; then
+    local threads cores
+
+    # CPU: model string plus core/thread counts.
+    if [[ $os == mac ]]; then
+      cpu=$(sysctl -n machdep.cpu.brand_string 2>/dev/null)
+      threads=$(sysctl -n hw.logicalcpu 2>/dev/null)
+      cores=$(sysctl -n hw.physicalcpu 2>/dev/null)
+    else
+      cpu=$(awk -F': ' '/^model name/{print $2; exit}' /proc/cpuinfo 2>/dev/null)
+      threads=$(getconf _NPROCESSORS_ONLN 2>/dev/null)
+      [[ -n $threads ]] || threads=$(nproc 2>/dev/null)
+      cores=$(awk -F': ' '/^cpu cores/{print $2; exit}' /proc/cpuinfo 2>/dev/null)
+    fi
+    if [[ -n $cpu ]]; then
+      cpu=${cpu//\(R\)/}
+      cpu=${cpu//\(TM\)/}
+      cpu=${cpu// CPU @/ @}
+      if [[ $cores == <-> && $threads == <-> ]]; then
+        if (( cores == threads )); then
+          cpu+=" · ${threads}C"
+        else
+          cpu+=" · ${cores}C/${threads}T"
+        fi
+      elif [[ $threads == <-> ]]; then
+        cpu+=" · ${threads}T"
+      fi
+    fi
+
+    # RAM: used / total (Linux); total only on macOS to keep startup fast.
+    if [[ $os == mac ]]; then
+      local bytes=$(sysctl -n hw.memsize 2>/dev/null)
+      [[ $bytes == <-> ]] && mem=$(awk -v b=$bytes 'BEGIN{printf "%.0f GiB", b/1073741824}')
+    else
+      mem=$(awk '/^MemTotal:/{t=$2} /^MemAvailable:/{a=$2}
+        END { if (t) printf "%.1f / %.1f GiB (%.0f%%)", (t-a)/1048576, t/1048576, (t-a)*100/t }' /proc/meminfo 2>/dev/null)
+    fi
+
+    # GPU: first VGA/3D/display controller via lspci. On macOS fall back to a
+    # cached value (system_profiler is far too slow for a startup banner).
+    if [[ $os == mac ]]; then
+      [[ -r "$HOME/.cache/zsh-greeting-gpu" ]] && gpu=$(<"$HOME/.cache/zsh-greeting-gpu")
+    elif (( $+commands[lspci] )); then
+      gpu=$(lspci 2>/dev/null | sed -nE '/ (VGA|3D|Display) (compatible )?controller/{s/^[^:]+: //;s/ \(rev [^)]*\)$//;s/^Advanced Micro Devices, Inc\. \[AMD\/ATI\] //;s/^(Intel|NVIDIA|AMD\/ATI) (Corporation |Technologies (Inc\. )?)?//;s/.*\[([^]]+)\].*/\1/;p;q}')
+    fi
+
+    # Root filesystem usage (df field order matches on Linux and macOS).
+    disk=$(df -h / 2>/dev/null | awk 'NR==2 { print $3 " / " $2 " (" $5 ")" }')
+
+    # Primary display resolution from DRM (Linux only).
+    if [[ $os != mac ]]; then
+      local mode_file
+      for mode_file in /sys/class/drm/card*-*/modes(N); do
+        read -r disp < "$mode_file" 2>/dev/null
+        [[ -n $disp ]] && break
+      done
+      [[ $disp == <->x<-> ]] && disp=${disp/x/×}
+    fi
+
+    # Machine model: DMI board/product on Linux, hw.model on macOS.
+    if [[ $os == mac ]]; then
+      model=$(sysctl -n hw.model 2>/dev/null)
+    else
+      local vendor=""
+      [[ -r /sys/class/dmi/id/sys_vendor ]] && vendor=$(</sys/class/dmi/id/sys_vendor)
+      [[ -r /sys/class/dmi/id/product_name ]] && model=$(</sys/class/dmi/id/product_name)
+      vendor=${vendor%% *}
+      model="${vendor} ${model}"
+      model=${model# }
+      model=${model% }
+    fi
+  fi
+
   # --- Wordmark -------------------------------------------------------------
   local -a logo logo_colors
 
@@ -186,9 +263,24 @@ __os_greeting() {
     "${SUB}${user}@${host}${R}"
     "${TXT}${os_label}${DIM} · ${SUB}${arch}${R}"
     "${DIM}kernel ${SUB}${kernel}${R}"
+  )
+  [[ -n $model ]] && info+=("${DIM}model  ${SUB}${model}${R}")
+  info+=(
     "${SUB}zsh ${ZSH_VERSION}${DIM} · ${SUB}${term_label}${R}"
     "${DIM}up ${SUB}${up}${R}"
     "${DIM}${now}${R}"
+  )
+
+  if [[ -n $cpu || -n $gpu || -n $mem || -n $disk || -n $disp ]]; then
+    info+=("${DIM}────────────────────────────${R}")
+    [[ -n $cpu  ]] && info+=("${DIM}cpu ${R} ${SUB}${cpu}${R}")
+    [[ -n $gpu  ]] && info+=("${DIM}gpu ${R} ${SUB}${gpu}${R}")
+    [[ -n $mem  ]] && info+=("${DIM}ram ${R} ${SUB}${mem}${R}")
+    [[ -n $disk ]] && info+=("${DIM}disk${R} ${SUB}${disk}${R}")
+    [[ -n $disp ]] && info+=("${DIM}disp${R} ${SUB}${disp}${R}")
+  fi
+
+  info+=(
     ""
     "${I}${DIM}${quote}${R}"
   )
@@ -215,8 +307,10 @@ __os_greeting() {
   local art_rows=${#logo[@]}
 
   if (( art_rows > 0 && cols >= w + 6 + info_w )); then
-    # Full lockup: logo on the left, details on the right.
-    for (( i = 1; i <= art_rows; i++ )); do
+    # Full lockup: logo on the left, details on the right. Iterate over the
+    # taller of the two so extra detail lines are not truncated.
+    local rows=$(( art_rows > ${#info[@]} ? art_rows : ${#info[@]} ))
+    for (( i = 1; i <= rows; i++ )); do
       printf -v left '%-*s' $(( w + 6 )) "${logo[$i]}"
       printf '%s%s%s%s\n' "${logo_colors[$i]}" "$left" "$R" "${info[$i]}"
     done
