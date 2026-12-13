@@ -142,11 +142,13 @@ The same repo works on Linux — Homebrew and other macOS-only paths are guarded
 ```bash
 sudo pacman -S --needed zsh zsh-autosuggestions tmux neovim git starship lazygit \
   gcc make ripgrep fd fzf bat tree-sitter-cli unzip wget \
-  python python-pip rust go ghostty-terminfo python-black python-isort ruff
+  python python-pip rust go ghostty-terminfo python-black python-isort ruff \
+  imagemagick
 ```
 
 - `ghostty-terminfo` provides `xterm-ghostty`, required when SSHing from Ghostty.
 - `python-black`/`python-isort`/`ruff` are system binaries because Arch's PEP 668 protection blocks mason's pip installs.
+- `imagemagick` powers the `magick_cli` processor used by the Neovim image-rendering config (`image.lua`).
 
 ### 2. zsh-autocomplete (not in Arch repos)
 
